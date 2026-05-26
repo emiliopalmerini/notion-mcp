@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/emiliopalmerini/modron/internal/blackhole"
+	"github.com/emiliopalmerini/modron/internal/briefing"
 	"github.com/emiliopalmerini/modron/internal/migrate"
 	"github.com/emiliopalmerini/modron/internal/projects"
 	"github.com/emiliopalmerini/modron/internal/shared/notion"
@@ -37,6 +38,12 @@ func run() error {
 		tasks.NewCommand(tasks.NewTodoistRepository(todoistClient)),
 		projects.NewCommand(projects.NewObsidianRepository(vaultClient)),
 		blackhole.NewCommand(blackhole.NewNotionRepository(notionClient)),
+		briefing.NewCommand(briefing.NewService(
+			tasks.NewTodoistRepository(todoistClient),
+			projects.NewObsidianRepository(vaultClient),
+			blackhole.NewNotionRepository(notionClient),
+			vaultClient,
+		)),
 		migrate.NewCommand(migrate.NewService(
 			projects.NewNotionRepository(notionClient),
 			tasks.NewNotionRepository(notionClient),
