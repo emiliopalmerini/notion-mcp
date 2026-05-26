@@ -95,6 +95,10 @@ func (c *Client) GetPage(ctx context.Context, pageID string) (*Page, error) {
 }
 
 func (c *Client) doJSON(ctx context.Context, method, url string, body any) ([]byte, error) {
+	if c.token == "" {
+		return nil, fmt.Errorf("NOTION_TOKEN environment variable is required")
+	}
+
 	var bodyReader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)

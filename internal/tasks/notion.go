@@ -73,6 +73,15 @@ func (r *NotionRepository) Query(ctx context.Context, f Filter) (*QueryResult, e
 	return result, nil
 }
 
+func (r *NotionRepository) Get(ctx context.Context, id string) (*Task, error) {
+	page, err := r.client.GetPage(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	task := pageToTask(*page)
+	return &task, nil
+}
+
 func (r *NotionRepository) Create(ctx context.Context, p CreateParams) (*Task, error) {
 	pb := notion.NewPropertyBuilder().
 		Title("Task name", p.Name).
@@ -99,6 +108,38 @@ func (r *NotionRepository) Create(ctx context.Context, p CreateParams) (*Task, e
 
 	task := pageToTask(*page)
 	return &task, nil
+}
+
+func (r *NotionRepository) Update(ctx context.Context, p UpdateParams) (*Task, error) {
+	pb := notion.NewPropertyBuilder()
+	if p.Name != "" {
+		pb.Title("Task name", p.Name)
+	}
+	if p.Due != "" {
+		pb.Date("Due", p.Due)
+	}
+	if p.Status != "" {
+		pb.Status("Status", p.Status)
+	}
+	if p.ProjectID != "" {
+		pb.Relation("Project", []string{p.ProjectID})
+	}
+	if p.ParentTaskID != "" {
+		pb.Relation("Parent-task", []string{p.ParentTaskID})
+	}
+	page, err := r.client.UpdatePage(ctx, p.ID, map[string]any{"properties": pb.Build()})
+	if err != nil {
+		return nil, err
+	}
+	task := pageToTask(*page)
+	return &task, nil
+}
+
+func (r *NotionRepository) Complete(ctx context.Context, id string) error {
+	_, err := r.client.UpdatePage(ctx, id, map[string]any{
+		"properties": notion.NewPropertyBuilder().Status("Status", "Done").Build(),
+	})
+	return err
 }
 
 func pageToTask(page notion.Page) Task {

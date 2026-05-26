@@ -2,7 +2,7 @@ package tasks
 
 const DatabaseID = "30a7cc4a-ef13-8151-8d39-d44ff1118cf7"
 
-var ValidStatuses = []string{"Not Started", "In progress", "Done", "Archived"}
+var ValidStatuses = []string{"open", "done"}
 
 type Task struct {
 	ID          string
@@ -10,11 +10,24 @@ type Task struct {
 	Name        string
 	Status      string
 	Due         string
+	Description string
+	Labels      []string
+	CompletedAt string
 	ProjectIDs  []string
 	ParentTask  []string
 	SubTasks    []string
 	IsBlocking  []string
 	BlockedBy   []string
+}
+
+type UpdateParams struct {
+	ID           string
+	Name         string
+	Due          string
+	ProjectID    string
+	ParentTaskID string
+	Description  string
+	Status       string
 }
 
 type Filter struct {
@@ -35,4 +48,6 @@ type CreateParams struct {
 	Status       string
 	ProjectID    string
 	ParentTaskID string
+	SourceID     string
+	SourceURL    string
 }

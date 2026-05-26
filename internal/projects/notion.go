@@ -76,6 +76,15 @@ func (r *NotionRepository) Query(ctx context.Context, f Filter) (*QueryResult, e
 	return result, nil
 }
 
+func (r *NotionRepository) Get(ctx context.Context, id string) (*Project, error) {
+	page, err := r.client.GetPage(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	project := pageToProject(*page)
+	return &project, nil
+}
+
 func (r *NotionRepository) Create(ctx context.Context, p CreateParams) (*Project, error) {
 	pb := notion.NewPropertyBuilder().
 		Title("Project name", p.Name)
@@ -125,7 +134,9 @@ func pageToProject(page notion.Page) Project {
 		p.Status = notion.ExtractStatus(raw)
 	}
 	if raw, ok := page.Properties["Tag"]; ok {
-		p.Tag = notion.ExtractSelect(raw)
+		if tag := notion.ExtractSelect(raw); tag != "" {
+			p.Tags = []string{tag}
+		}
 	}
 	if raw, ok := page.Properties["Summary"]; ok {
 		p.Summary = notion.ExtractRichText(raw)

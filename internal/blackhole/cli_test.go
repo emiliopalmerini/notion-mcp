@@ -14,8 +14,11 @@ type mockRepo struct {
 	queryErr    error
 	createEntry *blackhole.Entry
 	createErr   error
+	markEntry   *blackhole.Entry
+	markErr     error
 	lastFilter  blackhole.Filter
 	lastCreate  blackhole.CreateParams
+	markedID    string
 }
 
 func (m *mockRepo) Query(_ context.Context, f blackhole.Filter) (*blackhole.QueryResult, error) {
@@ -26,6 +29,11 @@ func (m *mockRepo) Query(_ context.Context, f blackhole.Filter) (*blackhole.Quer
 func (m *mockRepo) Create(_ context.Context, p blackhole.CreateParams) (*blackhole.Entry, error) {
 	m.lastCreate = p
 	return m.createEntry, m.createErr
+}
+
+func (m *mockRepo) MarkProcessed(_ context.Context, id string) (*blackhole.Entry, error) {
+	m.markedID = id
+	return m.markEntry, m.markErr
 }
 
 func runCmd(t *testing.T, repo blackhole.Repository, args ...string) (string, string, error) {
@@ -132,5 +140,19 @@ func TestBlackholeCreate_RequiresNameAndType(t *testing.T) {
 	_, _, err = runCmd(t, mock, "create", "--name", "X")
 	if err == nil {
 		t.Fatal("expected error when type flag missing")
+	}
+}
+
+func TestBlackholeMarkProcessed(t *testing.T) {
+	mock := &mockRepo{markEntry: &blackhole.Entry{ID: "b1", Name: "Idea", Processed: true}}
+	out, _, err := runCmd(t, mock, "mark-processed", "b1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mock.markedID != "b1" {
+		t.Errorf("expected b1 marked, got %s", mock.markedID)
+	}
+	if !strings.Contains(out, "Marked processed") {
+		t.Errorf("expected confirmation output, got: %s", out)
 	}
 }

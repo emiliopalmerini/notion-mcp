@@ -5,10 +5,11 @@ import (
 	"os"
 
 	"github.com/emiliopalmerini/modron/internal/blackhole"
-	"github.com/emiliopalmerini/modron/internal/events"
-	"github.com/emiliopalmerini/modron/internal/page"
+	"github.com/emiliopalmerini/modron/internal/migrate"
 	"github.com/emiliopalmerini/modron/internal/projects"
 	"github.com/emiliopalmerini/modron/internal/shared/notion"
+	"github.com/emiliopalmerini/modron/internal/shared/todoist"
+	"github.com/emiliopalmerini/modron/internal/shared/vault"
 	"github.com/emiliopalmerini/modron/internal/tasks"
 	"github.com/spf13/cobra"
 )
@@ -21,26 +22,27 @@ func main() {
 }
 
 func run() error {
-	token := os.Getenv("NOTION_TOKEN")
-	if token == "" {
-		return fmt.Errorf("NOTION_TOKEN environment variable is required")
-	}
-
-	client := notion.NewClient(token)
+	notionClient := notion.NewClient(os.Getenv("NOTION_TOKEN"))
+	todoistClient := todoist.NewClient(os.Getenv("TODOIST_API_TOKEN"))
+	vaultClient := vault.NewClient(os.Getenv("MODRON_VAULT_PATH"))
 
 	root := &cobra.Command{
 		Use:           "modron",
-		Short:         "Deterministic CLI for Notion databases",
+		Short:         "Deterministic CLI for personal workflow stores",
 		SilenceUsage:  true,
 		SilenceErrors: false,
 	}
 
 	root.AddCommand(
-		tasks.NewCommand(tasks.NewNotionRepository(client)),
-		projects.NewCommand(projects.NewNotionRepository(client)),
-		events.NewCommand(events.NewNotionRepository(client)),
-		blackhole.NewCommand(blackhole.NewNotionRepository(client)),
-		page.NewCommand(page.NewNotionRepository(client)),
+		tasks.NewCommand(tasks.NewTodoistRepository(todoistClient)),
+		projects.NewCommand(projects.NewObsidianRepository(vaultClient)),
+		blackhole.NewCommand(blackhole.NewNotionRepository(notionClient)),
+		migrate.NewCommand(migrate.NewService(
+			projects.NewNotionRepository(notionClient),
+			tasks.NewNotionRepository(notionClient),
+			projects.NewObsidianRepository(vaultClient),
+			tasks.NewTodoistRepository(todoistClient),
+		)),
 	)
 
 	return root.Execute()

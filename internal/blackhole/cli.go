@@ -13,7 +13,7 @@ func NewCommand(repo Repository) *cobra.Command {
 		Use:   "blackhole",
 		Short: "Query and create BlackholeDB entries (ideas, references, TBR)",
 	}
-	root.AddCommand(newQueryCmd(repo), newCreateCmd(repo))
+	root.AddCommand(newQueryCmd(repo), newCreateCmd(repo), newMarkProcessedCmd(repo))
 	return root
 }
 
@@ -51,6 +51,23 @@ func newQueryCmd(repo Repository) *cobra.Command {
 	cmd.Flags().IntVar(&f.PageSize, "page-size", 0, "Number of results (1-100, default 50)")
 	cmd.Flags().StringVar(&f.StartCursor, "start-cursor", "", "Pagination cursor from previous query")
 	cmd.Flags().StringVar(&output, "output", "text", "Output format: text or json")
+	return cmd
+}
+
+func newMarkProcessedCmd(repo Repository) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "mark-processed <entry_id>",
+		Short: "Mark a BlackholeDB entry as processed",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			entry, err := repo.MarkProcessed(cmd.Context(), args[0])
+			if err != nil {
+				return fmt.Errorf("Mark processed failed: %w", err)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Marked processed: **%s**\nID: %s\n", entry.Name, entry.ID)
+			return nil
+		},
+	}
 	return cmd
 }
 

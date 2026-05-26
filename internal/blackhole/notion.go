@@ -115,6 +115,18 @@ func (r *NotionRepository) Create(ctx context.Context, p CreateParams) (*Entry, 
 	return &entry, nil
 }
 
+func (r *NotionRepository) MarkProcessed(ctx context.Context, id string) (*Entry, error) {
+	body := map[string]any{
+		"properties": notion.NewPropertyBuilder().Checkbox("Processed", true).Build(),
+	}
+	page, err := r.client.UpdatePage(ctx, id, body)
+	if err != nil {
+		return nil, err
+	}
+	entry := pageToEntry(*page)
+	return &entry, nil
+}
+
 func pageToEntry(page notion.Page) Entry {
 	e := Entry{
 		ID:  page.ID,

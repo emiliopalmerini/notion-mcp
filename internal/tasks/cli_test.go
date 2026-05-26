@@ -13,10 +13,17 @@ import (
 type mockRepo struct {
 	queryResult *tasks.QueryResult
 	queryErr    error
+	getTask     *tasks.Task
+	getErr      error
 	createTask  *tasks.Task
 	createErr   error
+	updateTask  *tasks.Task
+	updateErr   error
+	completeErr error
 	lastFilter  tasks.Filter
 	lastCreate  tasks.CreateParams
+	lastUpdate  tasks.UpdateParams
+	completedID string
 }
 
 func (m *mockRepo) Query(_ context.Context, f tasks.Filter) (*tasks.QueryResult, error) {
@@ -24,9 +31,23 @@ func (m *mockRepo) Query(_ context.Context, f tasks.Filter) (*tasks.QueryResult,
 	return m.queryResult, m.queryErr
 }
 
+func (m *mockRepo) Get(_ context.Context, _ string) (*tasks.Task, error) {
+	return m.getTask, m.getErr
+}
+
 func (m *mockRepo) Create(_ context.Context, p tasks.CreateParams) (*tasks.Task, error) {
 	m.lastCreate = p
 	return m.createTask, m.createErr
+}
+
+func (m *mockRepo) Update(_ context.Context, p tasks.UpdateParams) (*tasks.Task, error) {
+	m.lastUpdate = p
+	return m.updateTask, m.updateErr
+}
+
+func (m *mockRepo) Complete(_ context.Context, id string) error {
+	m.completedID = id
+	return m.completeErr
 }
 
 func runCmd(t *testing.T, repo tasks.Repository, args ...string) (string, string, error) {
@@ -47,23 +68,23 @@ func TestTasksQuery_InvalidStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid status")
 	}
-	if !strings.Contains(errOut+err.Error(), "Invalid status") {
-		t.Errorf("expected 'Invalid status' in error output, got: %s / %v", errOut, err)
+	if !strings.Contains(errOut+err.Error(), "invalid status") {
+		t.Errorf("expected 'invalid status' in error output, got: %s / %v", errOut, err)
 	}
 }
 
 func TestTasksQuery_PassesFilter(t *testing.T) {
 	mock := &mockRepo{
 		queryResult: &tasks.QueryResult{
-			Tasks: []tasks.Task{{ID: "t1", Name: "Test", Status: "In progress", Due: "2026-04-07"}},
+			Tasks: []tasks.Task{{ID: "t1", Name: "Test", Status: "open", Due: "2026-04-07"}},
 		},
 	}
-	out, _, err := runCmd(t, mock, "query", "--status", "In progress", "--due-after", "2026-04-01", "--page-size", "25")
+	out, _, err := runCmd(t, mock, "query", "--status", "open", "--due-after", "2026-04-01", "--page-size", "25")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if mock.lastFilter.Status != "In progress" {
-		t.Errorf("expected status 'In progress', got '%s'", mock.lastFilter.Status)
+	if mock.lastFilter.Status != "open" {
+		t.Errorf("expected status 'open', got '%s'", mock.lastFilter.Status)
 	}
 	if mock.lastFilter.DueAfter != "2026-04-01" {
 		t.Errorf("expected due-after '2026-04-01', got '%s'", mock.lastFilter.DueAfter)
@@ -109,10 +130,10 @@ func TestTasksCreate_RequiresName(t *testing.T) {
 }
 
 func TestTasksCreate_RequiresDue(t *testing.T) {
-	mock := &mockRepo{}
+	mock := &mockRepo{createTask: &tasks.Task{ID: "new-id", Name: "X", Status: "open"}}
 	_, _, err := runCmd(t, mock, "create", "--name", "X")
-	if err == nil {
-		t.Fatal("expected error when due flag missing")
+	if err != nil {
+		t.Fatalf("unexpected error without due flag: %v", err)
 	}
 }
 
@@ -141,7 +162,48 @@ func TestTasksCreate_InvalidStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid status")
 	}
-	if !strings.Contains(errOut+err.Error(), "Invalid status") {
-		t.Errorf("expected 'Invalid status' in error output, got: %s / %v", errOut, err)
+	if !strings.Contains(errOut+err.Error(), "invalid status") {
+		t.Errorf("expected 'invalid status' in error output, got: %s / %v", errOut, err)
+	}
+}
+
+func TestTasksQuery_RejectsUnsupportedLegacyStatus(t *testing.T) {
+	mock := &mockRepo{}
+	_, _, err := runCmd(t, mock, "query", "--status", "In progress")
+	if err == nil {
+		t.Fatal("expected error for unsupported legacy status")
+	}
+}
+
+func TestTasksGet_JSONOutput(t *testing.T) {
+	mock := &mockRepo{getTask: &tasks.Task{ID: "t1", Name: "Test", Status: "open"}}
+	out, _, err := runCmd(t, mock, "get", "t1", "--output", "json")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(out, "Test") {
+		t.Errorf("expected output to contain task name, got: %s", out)
+	}
+}
+
+func TestTasksUpdate_PassesParams(t *testing.T) {
+	mock := &mockRepo{updateTask: &tasks.Task{ID: "t1", Name: "Updated", Status: "open"}}
+	_, _, err := runCmd(t, mock, "update", "t1", "--name", "Updated", "--project-id", "alpha")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mock.lastUpdate.ID != "t1" || mock.lastUpdate.ProjectID != "alpha" {
+		t.Errorf("update params mismatch: %+v", mock.lastUpdate)
+	}
+}
+
+func TestTasksComplete(t *testing.T) {
+	mock := &mockRepo{}
+	_, _, err := runCmd(t, mock, "complete", "t1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mock.completedID != "t1" {
+		t.Errorf("expected completed id t1, got %s", mock.completedID)
 	}
 }

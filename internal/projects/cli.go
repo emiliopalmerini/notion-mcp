@@ -11,9 +11,9 @@ import (
 func NewCommand(repo Repository) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "projects",
-		Short: "Query and create projects",
+		Short: "Query and create Obsidian projects",
 	}
-	root.AddCommand(newQueryCmd(repo), newCreateCmd(repo))
+	root.AddCommand(newQueryCmd(repo), newGetCmd(repo), newCreateCmd(repo))
 	return root
 }
 
@@ -24,13 +24,10 @@ func newQueryCmd(repo Repository) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "query",
-		Short: "Query projects from Notion",
+		Short: "Query projects from the Obsidian vault",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if f.Status != "" && !isValid(f.Status, ValidStatuses) {
-				return fmt.Errorf("Invalid status '%s'. Valid options: %s", f.Status, strings.Join(ValidStatuses, ", "))
-			}
-			if f.Tag != "" && !isValid(f.Tag, ValidTags) {
-				return fmt.Errorf("Invalid tag '%s'. Valid options: %s", f.Tag, strings.Join(ValidTags, ", "))
+			if f.Status != "" {
+				return fmt.Errorf("project status is no longer tracked; filter by --name, --tag, or date fields")
 			}
 			result, err := repo.Query(cmd.Context(), f)
 			if err != nil {
@@ -39,8 +36,8 @@ func newQueryCmd(repo Repository) *cobra.Command {
 			return writeQueryResult(cmd, result, output)
 		},
 	}
-	cmd.Flags().StringVar(&f.Status, "status", "", "Filter by status: "+strings.Join(ValidStatuses, ", "))
-	cmd.Flags().StringVar(&f.Tag, "tag", "", "Filter by tag: "+strings.Join(ValidTags, ", "))
+	cmd.Flags().StringVar(&f.Status, "status", "", "Unsupported legacy filter; project status is not tracked")
+	cmd.Flags().StringVar(&f.Tag, "tag", "", "Filter by vault tag")
 	cmd.Flags().StringVar(&f.Name, "name", "", "Filter by name (contains match)")
 	cmd.Flags().StringVar(&f.DateStartAfter, "date-start-after", "", "Filter projects starting on or after this date (ISO-8601)")
 	cmd.Flags().StringVar(&f.DateStartBefore, "date-start-before", "", "Filter projects starting on or before this date (ISO-8601)")
@@ -53,17 +50,32 @@ func newQueryCmd(repo Repository) *cobra.Command {
 	return cmd
 }
 
+func newGetCmd(repo Repository) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "get <project_id>",
+		Short: "Get an Obsidian project by project_id",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			project, err := repo.Get(cmd.Context(), args[0])
+			if err != nil {
+				return fmt.Errorf("Get failed: %w", err)
+			}
+			return writeProject(cmd, project, output)
+		},
+	}
+	cmd.Flags().StringVar(&output, "output", "text", "Output format: text or json")
+	return cmd
+}
+
 func newCreateCmd(repo Repository) *cobra.Command {
 	var p CreateParams
 	cmd := &cobra.Command{
 		Use:   "create",
-		Short: "Create a new project in Notion",
+		Short: "Create a new project note in Obsidian",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if p.Status != "" && !isValid(p.Status, ValidStatuses) {
-				return fmt.Errorf("Invalid status '%s'. Valid options: %s", p.Status, strings.Join(ValidStatuses, ", "))
-			}
-			if p.Tag != "" && !isValid(p.Tag, ValidTags) {
-				return fmt.Errorf("Invalid tag '%s'. Valid options: %s", p.Tag, strings.Join(ValidTags, ", "))
+			if p.Status != "" {
+				return fmt.Errorf("project status is no longer tracked; omit --status")
 			}
 			project, err := repo.Create(cmd.Context(), p)
 			if err != nil {
@@ -74,14 +86,31 @@ func newCreateCmd(repo Repository) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&p.Name, "name", "", "Project name")
-	cmd.Flags().StringVar(&p.Status, "status", "", "Initial status (default: Planning)")
-	cmd.Flags().StringVar(&p.Tag, "tag", "", "Project tag: "+strings.Join(ValidTags, ", "))
+	cmd.Flags().StringVar(&p.Status, "status", "", "Unsupported legacy flag; project status is not tracked")
+	cmd.Flags().StringVar(&p.Tag, "tag", "", "Project vault tag")
+	cmd.Flags().StringVar(&p.Tags, "tags", "", "Comma-separated vault tags")
 	cmd.Flags().StringVar(&p.Summary, "summary", "", "Brief project description")
 	cmd.Flags().StringVar(&p.DatesStart, "dates-start", "", "Project start date (ISO-8601)")
 	cmd.Flags().StringVar(&p.DatesEnd, "dates-end", "", "Project end date (ISO-8601)")
 	cmd.Flags().StringVar(&p.LaunchDate, "launch-date", "", "Target launch/publish date (ISO-8601)")
 	_ = cmd.MarkFlagRequired("name")
 	return cmd
+}
+
+func writeProject(cmd *cobra.Command, project *Project, output string) error {
+	switch output {
+	case "json":
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(project)
+	default:
+		fmt.Fprintf(cmd.OutOrStdout(), "**%s** [%s]\nPath: %s\n", project.Name, project.ID, project.Path)
+		if project.URL != "" {
+			fmt.Fprintf(cmd.OutOrStdout(), "URL: %s\n", project.URL)
+		}
+		if len(project.Tags) > 0 {
+			fmt.Fprintf(cmd.OutOrStdout(), "Tags: %s\n", strings.Join(project.Tags, ", "))
+		}
+		return nil
+	}
 }
 
 func writeQueryResult(cmd *cobra.Command, r *QueryResult, output string) error {
@@ -106,9 +135,9 @@ func formatQueryResult(r *QueryResult) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "Found %d project(s):\n\n", len(r.Projects))
 	for _, p := range r.Projects {
-		fmt.Fprintf(&sb, "- **%s** [%s] — Status: %s", p.Name, p.ID, p.Status)
-		if p.Tag != "" {
-			fmt.Fprintf(&sb, ", Tag: %s", p.Tag)
+		fmt.Fprintf(&sb, "- **%s** [%s]", p.Name, p.ID)
+		if len(p.Tags) > 0 {
+			fmt.Fprintf(&sb, " — Tags: %s", strings.Join(p.Tags, ", "))
 		}
 		if p.DatesStart != "" {
 			fmt.Fprintf(&sb, ", Dates: %s", p.DatesStart)

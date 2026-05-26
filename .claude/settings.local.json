@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(modron projects *)",
+      "Bash(modron tasks *)",
+      "Bash(modron events *)",
+      "mcp__claude_ai_Google_Calendar__list_events"
+    ]
+  }
+}

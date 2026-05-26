@@ -1,5 +1,5 @@
 {
-  description = "modron - deterministic CLI for Notion databases";
+  description = "modron - deterministic CLI for personal workflow stores";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -20,7 +20,7 @@
             pname = "modron";
             inherit version src vendorHash;
             subPackages = [ "cmd/modron" ];
-            meta.description = "CLI for Notion databases";
+            meta.description = "CLI for personal workflow stores";
           };
 
           default = self.packages.${system}.modron;
