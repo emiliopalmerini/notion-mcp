@@ -50,16 +50,14 @@ func (s *Service) BuildPlan(ctx context.Context) (*Plan, error) {
 		}
 		projectIDsBySource[project.ID] = projectID
 		plan.Projects = append(plan.Projects, ProjectPlan{
-			SourceID:   project.ID,
-			SourceURL:  project.URL,
-			ProjectID:  projectID,
-			Name:       project.Name,
-			Tags:       project.Tags,
-			Summary:    project.Summary,
-			DatesStart: project.DatesStart,
-			DatesEnd:   project.DatesEnd,
-			LaunchDate: project.LaunchDate,
-			Action:     "create",
+			SourceID:  project.ID,
+			SourceURL: project.URL,
+			ProjectID: projectID,
+			Name:      project.Name,
+			Status:    project.Status,
+			Tags:      project.Tags,
+			Summary:   project.Summary,
+			Action:    "create",
 		})
 	}
 
@@ -106,14 +104,12 @@ func (s *Service) Apply(ctx context.Context, plan *Plan) (*Plan, error) {
 			continue
 		}
 		created, err := s.projects.Create(ctx, projects.CreateParams{
-			Name:       project.Name,
-			Tags:       strings.Join(project.Tags, ","),
-			Summary:    project.Summary,
-			DatesStart: project.DatesStart,
-			DatesEnd:   project.DatesEnd,
-			LaunchDate: project.LaunchDate,
-			SourceID:   project.SourceID,
-			SourceURL:  project.SourceURL,
+			Name:      project.Name,
+			Status:    project.Status,
+			Tags:      strings.Join(project.Tags, ","),
+			Summary:   project.Summary,
+			SourceID:  project.SourceID,
+			SourceURL: project.SourceURL,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("creating project %s: %w", project.Name, err)

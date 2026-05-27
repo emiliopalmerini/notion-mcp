@@ -58,10 +58,15 @@ func (s *Service) DayStart(ctx context.Context, date string) (*DailyBriefing, er
 	if err != nil {
 		return nil, err
 	}
+	projects, err := s.queryProjects(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return &DailyBriefing{
 		Workflow:  "day-start",
 		Date:      date,
 		Journal:   journal,
+		Projects:  projects,
 		Overdue:   overdue,
 		OpenTasks: open,
 	}, nil
@@ -85,10 +90,15 @@ func (s *Service) DayEnd(ctx context.Context, date string) (*DailyBriefing, erro
 	if err != nil {
 		return nil, err
 	}
+	projects, err := s.queryProjects(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return &DailyBriefing{
 		Workflow:  "day-end",
 		Date:      date,
 		Journal:   journal,
+		Projects:  projects,
 		Completed: completed,
 		OpenTasks: open,
 	}, nil
@@ -170,6 +180,14 @@ func (s *Service) queryTasks(ctx context.Context, filter tasks.Filter) ([]tasks.
 		return nil, err
 	}
 	return result.Tasks, nil
+}
+
+func (s *Service) queryProjects(ctx context.Context) ([]projects.Project, error) {
+	result, err := s.projects.Query(ctx, projects.Filter{PageSize: maxBriefingItems})
+	if err != nil {
+		return nil, err
+	}
+	return result.Projects, nil
 }
 
 func (s *Service) resolveDate(value string) (time.Time, error) {

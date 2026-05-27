@@ -217,12 +217,8 @@ func frontmatterOrder(key string) int {
 		return 0
 	case "tags":
 		return 1
-	case "project_start":
+	case "status":
 		return 2
-	case "project_end":
-		return 3
-	case "launch_date":
-		return 4
 	default:
 		return 100
 	}

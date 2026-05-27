@@ -24,7 +24,7 @@ func (r *projectRepo) Get(context.Context, string) (*projects.Project, error) {
 
 func (r *projectRepo) Create(_ context.Context, p projects.CreateParams) (*projects.Project, error) {
 	r.last = p
-	return &projects.Project{ID: "alpha", Name: p.Name}, nil
+	return &projects.Project{ID: "alpha", Name: p.Name, Status: p.Status}, nil
 }
 
 type taskRepo struct {
@@ -55,7 +55,7 @@ func (r *taskRepo) Complete(context.Context, string) error {
 
 func TestBuildPlanMapsStatusesAndProjectIDs(t *testing.T) {
 	legacyProjects := &projectRepo{query: &projects.QueryResult{Projects: []projects.Project{
-		{ID: "notion-project", URL: "https://notion.so/p", Name: "Alpha Project", Tags: []string{"tech/dev/go"}},
+		{ID: "notion-project", URL: "https://notion.so/p", Name: "Alpha Project", Status: "In Progress", Tags: []string{"tech/dev/go"}},
 	}}}
 	legacyTasks := &taskRepo{query: &tasks.QueryResult{Tasks: []tasks.Task{
 		{ID: "notion-task", URL: "https://notion.so/t", Name: "Task", Status: "Done", ProjectIDs: []string{"notion-project"}},
@@ -68,6 +68,9 @@ func TestBuildPlanMapsStatusesAndProjectIDs(t *testing.T) {
 	}
 	if got := plan.Projects[0].ProjectID; got != "alpha-project" {
 		t.Fatalf("expected alpha-project, got %s", got)
+	}
+	if got := plan.Projects[0].Status; got != "In Progress" {
+		t.Fatalf("expected project status In Progress, got %s", got)
 	}
 	if got := plan.Tasks[0].Status; got != "done" {
 		t.Fatalf("expected done, got %s", got)
@@ -83,7 +86,7 @@ func TestApplyPassesProvenance(t *testing.T) {
 	service := NewService(&projectRepo{}, &taskRepo{}, projectsRepo, tasksRepo)
 	service.statePath = filepath.Join(t.TempDir(), "migration.json")
 	plan := &Plan{
-		Projects: []ProjectPlan{{SourceID: "notion-project", SourceURL: "https://notion.so/p", Name: "Alpha", ProjectID: "alpha"}},
+		Projects: []ProjectPlan{{SourceID: "notion-project", SourceURL: "https://notion.so/p", Name: "Alpha", Status: "Planning", ProjectID: "alpha"}},
 		Tasks:    []TaskPlan{{SourceID: "notion-task", SourceURL: "https://notion.so/t", Name: "Task", Status: "open", ProjectID: "alpha"}},
 	}
 
@@ -92,6 +95,9 @@ func TestApplyPassesProvenance(t *testing.T) {
 	}
 	if projectsRepo.last.SourceID != "notion-project" {
 		t.Fatalf("expected project provenance, got %+v", projectsRepo.last)
+	}
+	if projectsRepo.last.Status != "Planning" {
+		t.Fatalf("expected project status, got %+v", projectsRepo.last)
 	}
 	if tasksRepo.last.SourceID != "notion-task" {
 		t.Fatalf("expected task provenance, got %+v", tasksRepo.last)

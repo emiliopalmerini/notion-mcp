@@ -7,16 +7,14 @@ type Plan struct {
 }
 
 type ProjectPlan struct {
-	SourceID   string   `json:"source_id"`
-	SourceURL  string   `json:"source_url"`
-	ProjectID  string   `json:"project_id"`
-	Name       string   `json:"name"`
-	Tags       []string `json:"tags"`
-	Summary    string   `json:"summary"`
-	DatesStart string   `json:"dates_start"`
-	DatesEnd   string   `json:"dates_end"`
-	LaunchDate string   `json:"launch_date"`
-	Action     string   `json:"action"`
+	SourceID  string   `json:"source_id"`
+	SourceURL string   `json:"source_url"`
+	ProjectID string   `json:"project_id"`
+	Name      string   `json:"name"`
+	Status    string   `json:"status"`
+	Tags      []string `json:"tags"`
+	Summary   string   `json:"summary"`
+	Action    string   `json:"action"`
 }
 
 type TaskPlan struct {

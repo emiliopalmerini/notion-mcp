@@ -16,6 +16,7 @@ func TestObsidianRepository_CreateWritesModronFooter(t *testing.T) {
 
 	project, err := repo.Create(context.Background(), CreateParams{
 		Name:      "PlayerDBs",
+		Status:    "In Progress",
 		Tag:       "tech/dev/go",
 		Summary:   "Tool per gestire database di giocatori.",
 		SourceID:  "notion-project-id",
@@ -33,6 +34,9 @@ func TestObsidianRepository_CreateWritesModronFooter(t *testing.T) {
 	if strings.Contains(content, "project_id:") && strings.Contains(strings.Split(content, "---")[1], "project_id:") {
 		t.Fatalf("project_id should not be in frontmatter:\n%s", content)
 	}
+	if !strings.Contains(strings.Split(content, "---")[1], "status: In Progress") {
+		t.Fatalf("expected project status in frontmatter:\n%s", content)
+	}
 	if !strings.Contains(content, "```modron\nproject_id: playerdbs\nsource_notion_id: notion-project-id") {
 		t.Fatalf("expected fenced modron footer, got:\n%s", content)
 	}
@@ -43,6 +47,9 @@ func TestObsidianRepository_CreateWritesModronFooter(t *testing.T) {
 	}
 	if loaded.LegacyNotion != "notion-project-id" {
 		t.Errorf("expected legacy notion id, got %q", loaded.LegacyNotion)
+	}
+	if loaded.Status != "In Progress" {
+		t.Errorf("expected status In Progress, got %q", loaded.Status)
 	}
 }
 

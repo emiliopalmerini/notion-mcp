@@ -36,16 +36,10 @@ func (r *ObsidianRepository) Query(_ context.Context, f Filter) (*QueryResult, e
 		if f.Name != "" && !strings.Contains(strings.ToLower(project.Name), strings.ToLower(f.Name)) {
 			continue
 		}
+		if f.Status != "" && project.Status != f.Status {
+			continue
+		}
 		if f.Tag != "" && !vault.HasString(project.Tags, f.Tag) {
-			continue
-		}
-		if f.DateStartAfter != "" && project.DatesStart < f.DateStartAfter {
-			continue
-		}
-		if f.DateStartBefore != "" && project.DatesStart > f.DateStartBefore {
-			continue
-		}
-		if f.HasLaunchDate && project.LaunchDate == "" {
 			continue
 		}
 		filtered = append(filtered, project)
@@ -87,19 +81,15 @@ func (r *ObsidianRepository) Create(_ context.Context, p CreateParams) (*Project
 		tags = vault.AddUnique(tags, p.Tag)
 	}
 	tags = vault.AddUnique(tags, projectTag)
+	status := p.Status
+	if status == "" {
+		status = "Planning"
+	}
 
 	properties := map[string]any{
 		"aliases": []string{p.Name},
+		"status":  status,
 		"tags":    tags,
-	}
-	if p.DatesStart != "" {
-		properties["project_start"] = p.DatesStart
-	}
-	if p.DatesEnd != "" {
-		properties["project_end"] = p.DatesEnd
-	}
-	if p.LaunchDate != "" {
-		properties["launch_date"] = p.LaunchDate
 	}
 
 	body := renderProjectBody(p.Name, p.Summary, modronBlock{
@@ -119,11 +109,9 @@ func (r *ObsidianRepository) Create(_ context.Context, p CreateParams) (*Project
 		Path:         relativePath,
 		URL:          filepath.Join(r.vault.Root, relativePath),
 		Name:         p.Name,
+		Status:       status,
 		Tags:         tags,
 		Summary:      p.Summary,
-		DatesStart:   p.DatesStart,
-		DatesEnd:     p.DatesEnd,
-		LaunchDate:   p.LaunchDate,
 		LegacyNotion: p.SourceID,
 	}
 	return &project, nil
@@ -192,11 +180,9 @@ func noteToProject(root, path string, note *vault.Note) (Project, bool) {
 		Path:         path,
 		URL:          filepath.Join(root, path),
 		Name:         name,
+		Status:       vault.StringProperty(props, "status"),
 		Tags:         tags,
 		Summary:      firstSectionText(note.Body, "Obiettivo"),
-		DatesStart:   vault.StringProperty(props, "project_start"),
-		DatesEnd:     vault.StringProperty(props, "project_end"),
-		LaunchDate:   vault.StringProperty(props, "launch_date"),
 		LegacyNotion: modron.SourceNotionID,
 	}, true
 }

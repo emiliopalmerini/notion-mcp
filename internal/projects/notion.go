@@ -26,23 +26,14 @@ func (r *NotionRepository) Query(ctx context.Context, f Filter) (*QueryResult, e
 	if f.Name != "" {
 		fb.TitleContains("Project name", f.Name)
 	}
-	if f.DateStartAfter != "" {
-		fb.DateOnOrAfter("Dates", f.DateStartAfter)
-	}
-	if f.DateStartBefore != "" {
-		fb.DateOnOrBefore("Dates", f.DateStartBefore)
-	}
-	if f.HasLaunchDate {
-		fb.DateIsNotEmpty("Launch date")
-	}
 
 	sortBy := f.SortBy
 	if sortBy == "" {
-		sortBy = "Dates"
+		sortBy = "Project name"
 	}
 	sortDir := f.SortDir
 	if sortDir == "" {
-		sortDir = "descending"
+		sortDir = "ascending"
 	}
 
 	pageSize := f.PageSize
@@ -101,16 +92,6 @@ func (r *NotionRepository) Create(ctx context.Context, p CreateParams) (*Project
 	if p.Summary != "" {
 		pb.RichText("Summary", p.Summary)
 	}
-	if p.DatesStart != "" {
-		if p.DatesEnd != "" {
-			pb.DateRange("Dates", p.DatesStart, p.DatesEnd)
-		} else {
-			pb.Date("Dates", p.DatesStart)
-		}
-	}
-	if p.LaunchDate != "" {
-		pb.Date("Launch date", p.LaunchDate)
-	}
 
 	body := notion.CreatePageBody(DatabaseID, pb.Build())
 	page, err := r.client.CreatePage(ctx, body)
@@ -140,17 +121,6 @@ func pageToProject(page notion.Page) Project {
 	}
 	if raw, ok := page.Properties["Summary"]; ok {
 		p.Summary = notion.ExtractRichText(raw)
-	}
-	if raw, ok := page.Properties["Dates"]; ok {
-		if d := notion.ExtractDate(raw); d != nil {
-			p.DatesStart = d.Start
-			p.DatesEnd = d.End
-		}
-	}
-	if raw, ok := page.Properties["Launch date"]; ok {
-		if d := notion.ExtractDate(raw); d != nil {
-			p.LaunchDate = d.Start
-		}
 	}
 	if raw, ok := page.Properties["Tasks"]; ok {
 		p.TaskIDs = notion.ExtractRelation(raw)

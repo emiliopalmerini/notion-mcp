@@ -14,9 +14,6 @@ type Project struct {
 	Status       string
 	Tags         []string
 	Summary      string
-	DatesStart   string
-	DatesEnd     string
-	LaunchDate   string
 	TaskIDs      []string
 	IsBlocking   []string
 	BlockedBy    []string
@@ -24,27 +21,21 @@ type Project struct {
 }
 
 type Filter struct {
-	Status          string
-	Tag             string
-	Name            string
-	DateStartAfter  string
-	DateStartBefore string
-	HasLaunchDate   bool
-	SortBy          string
-	SortDir         string
-	PageSize        int
-	StartCursor     string
+	Status      string
+	Tag         string
+	Name        string
+	SortBy      string
+	SortDir     string
+	PageSize    int
+	StartCursor string
 }
 
 type CreateParams struct {
-	Name       string
-	Status     string
-	Tag        string
-	Tags       string
-	Summary    string
-	DatesStart string
-	DatesEnd   string
-	LaunchDate string
-	SourceID   string
-	SourceURL  string
+	Name      string
+	Status    string
+	Tag       string
+	Tags      string
+	Summary   string
+	SourceID  string
+	SourceURL string
 }

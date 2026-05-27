@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/emiliopalmerini/modron/internal/projects"
 	"github.com/emiliopalmerini/modron/internal/tasks"
 	"github.com/spf13/cobra"
 )
@@ -106,6 +107,10 @@ func writeDailyBriefing(cmd *cobra.Command, result *DailyBriefing, output string
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "## %s - %s\n\n", result.Workflow, result.Date)
 	writeJournal(cmd, result.Journal)
+	if len(result.Projects) > 0 {
+		fmt.Fprintf(cmd.OutOrStdout(), "\n### Projects (%d)\n", len(result.Projects))
+		writeProjects(cmd, result.Projects)
+	}
 	if len(result.Overdue) > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "\n### Overdue (%d)\n", len(result.Overdue))
 		writeTasks(cmd, result.Overdue)
@@ -130,9 +135,7 @@ func writeWeeklyBriefing(cmd *cobra.Command, result *WeeklyBriefing, output stri
 	writeJournal(cmd, result.Journal)
 	if len(result.Projects) > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "\n### Projects (%d)\n", len(result.Projects))
-		for _, project := range result.Projects {
-			fmt.Fprintf(cmd.OutOrStdout(), "- %s [%s]\n", project.Name, project.ID)
-		}
+		writeProjects(cmd, result.Projects)
 	}
 	if len(result.OpenTasks) > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "\n### Open Tasks (%d)\n", len(result.OpenTasks))
@@ -160,6 +163,19 @@ func writeJournal(cmd *cobra.Command, journal JournalNote) {
 		return
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Journal note exists: %s\n", journal.Path)
+}
+
+func writeProjects(cmd *cobra.Command, items []projects.Project) {
+	for _, project := range items {
+		fmt.Fprintf(cmd.OutOrStdout(), "- %s [%s]", project.Name, project.ID)
+		if project.Status != "" {
+			fmt.Fprintf(cmd.OutOrStdout(), ", Status: %s", project.Status)
+		}
+		if project.Path != "" {
+			fmt.Fprintf(cmd.OutOrStdout(), ", Path: %s", project.Path)
+		}
+		fmt.Fprintln(cmd.OutOrStdout())
+	}
 }
 
 func writeTasks(cmd *cobra.Command, items []tasks.Task) {

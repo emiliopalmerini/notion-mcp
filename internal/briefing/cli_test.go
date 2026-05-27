@@ -53,6 +53,9 @@ type projectRepo struct {
 }
 
 func (r *projectRepo) Query(context.Context, projects.Filter) (*projects.QueryResult, error) {
+	if r.result == nil {
+		return &projects.QueryResult{}, nil
+	}
 	return r.result, nil
 }
 
@@ -115,7 +118,9 @@ func TestDayStartCreatesDailyStubFromVaultTemplate(t *testing.T) {
 		"open||":           {Tasks: []tasks.Task{{ID: "open", Name: "Open", Status: "open"}}},
 	}}
 	vaultClient := testVault(t)
-	svc := briefing.NewService(taskRepo, &projectRepo{}, &blackholeRepo{}, vaultClient)
+	svc := briefing.NewService(taskRepo, &projectRepo{
+		result: &projects.QueryResult{Projects: []projects.Project{{ID: "p1", Name: "Project"}}},
+	}, &blackholeRepo{}, vaultClient)
 
 	out, err := runCmd(t, svc, "day-start", "--date", "2026-05-26", "--output", "json")
 	if err != nil {
@@ -136,6 +141,10 @@ func TestDayStartCreatesDailyStubFromVaultTemplate(t *testing.T) {
 	}
 	if payload["workflow"] != "day-start" {
 		t.Fatalf("unexpected workflow: %v", payload["workflow"])
+	}
+	projectItems, ok := payload["projects"].([]any)
+	if !ok || len(projectItems) != 1 {
+		t.Fatalf("expected one project in briefing payload, got: %#v", payload["projects"])
 	}
 }
 

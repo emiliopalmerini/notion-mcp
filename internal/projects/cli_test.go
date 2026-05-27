@@ -46,39 +46,35 @@ func runCmd(t *testing.T, repo projects.Repository, args ...string) (string, str
 	return out.String(), errBuf.String(), err
 }
 
-func TestProjectsQuery_RejectsLegacyStatus(t *testing.T) {
-	mock := &mockRepo{}
-	_, errOut, err := runCmd(t, mock, "query", "--status", "In Progress")
-	if err == nil {
-		t.Fatal("expected error for legacy status")
-	}
-	if !strings.Contains(errOut+err.Error(), "status is no longer tracked") {
-		t.Errorf("expected status deprecation in error output, got: %s / %v", errOut, err)
-	}
-}
-
 func TestProjectsQuery_PassesFilter(t *testing.T) {
 	mock := &mockRepo{
 		queryResult: &projects.QueryResult{
-			Projects: []projects.Project{{ID: "p1", Name: "Alpha", Tags: []string{"tech/dev/go"}}},
+			Projects: []projects.Project{{ID: "p1", Name: "Alpha", Status: "In Progress", Tags: []string{"tech/dev/go"}}},
 		},
 	}
 	_, _, err := runCmd(t, mock, "query",
+		"--status", "In Progress",
 		"--tag", "tech/dev/go",
-		"--has-launch-date",
-		"--date-start-after", "2026-01-01",
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if mock.lastFilter.Status != "In Progress" {
+		t.Errorf("expected status In Progress, got %q", mock.lastFilter.Status)
+	}
 	if mock.lastFilter.Tag != "tech/dev/go" {
 		t.Errorf("filter mismatch: %+v", mock.lastFilter)
 	}
-	if !mock.lastFilter.HasLaunchDate {
-		t.Error("expected HasLaunchDate true")
+}
+
+func TestProjectsQuery_RejectsInvalidStatus(t *testing.T) {
+	mock := &mockRepo{}
+	_, errOut, err := runCmd(t, mock, "query", "--status", "Unknown")
+	if err == nil {
+		t.Fatal("expected error for invalid status")
 	}
-	if mock.lastFilter.DateStartAfter != "2026-01-01" {
-		t.Errorf("expected date-start-after '2026-01-01', got '%s'", mock.lastFilter.DateStartAfter)
+	if !strings.Contains(errOut+err.Error(), "invalid status") {
+		t.Errorf("expected invalid status in error output, got: %s / %v", errOut, err)
 	}
 }
 
@@ -97,23 +93,26 @@ func TestProjectsGet_JSONOutput(t *testing.T) {
 
 func TestProjectsCreate_Success(t *testing.T) {
 	mock := &mockRepo{
-		createProject: &projects.Project{ID: "new-proj", Path: "New Proj.md", Name: "New Proj"},
+		createProject: &projects.Project{ID: "new-proj", Path: "New Proj.md", Name: "New Proj", Status: "In Progress"},
 	}
-	out, _, err := runCmd(t, mock, "create", "--name", "New Proj", "--tag", "tech/dev/go")
+	out, _, err := runCmd(t, mock, "create", "--name", "New Proj", "--status", "In Progress", "--tag", "tech/dev/go")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if mock.lastCreate.Name != "New Proj" {
 		t.Errorf("expected name 'New Proj', got '%s'", mock.lastCreate.Name)
 	}
+	if mock.lastCreate.Status != "In Progress" {
+		t.Errorf("expected status In Progress, got %q", mock.lastCreate.Status)
+	}
 	if !strings.Contains(out, "new-proj") {
 		t.Errorf("expected output to contain new ID, got: %s", out)
 	}
 }
 
-func TestProjectsCreate_RejectsLegacyStatus(t *testing.T) {
+func TestProjectsCreate_RejectsInvalidStatus(t *testing.T) {
 	mock := &mockRepo{}
-	_, _, err := runCmd(t, mock, "create", "--name", "X", "--status", "Planning")
+	_, _, err := runCmd(t, mock, "create", "--name", "X", "--status", "Unknown")
 	if err == nil {
 		t.Fatal("expected error when status flag is set")
 	}

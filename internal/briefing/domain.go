@@ -15,12 +15,13 @@ type JournalNote struct {
 }
 
 type DailyBriefing struct {
-	Workflow  string       `json:"workflow"`
-	Date      string       `json:"date"`
-	Journal   JournalNote  `json:"journal"`
-	Overdue   []tasks.Task `json:"overdue,omitempty"`
-	OpenTasks []tasks.Task `json:"open_tasks,omitempty"`
-	Completed []tasks.Task `json:"completed,omitempty"`
+	Workflow  string             `json:"workflow"`
+	Date      string             `json:"date"`
+	Journal   JournalNote        `json:"journal"`
+	Projects  []projects.Project `json:"projects,omitempty"`
+	Overdue   []tasks.Task       `json:"overdue,omitempty"`
+	OpenTasks []tasks.Task       `json:"open_tasks,omitempty"`
+	Completed []tasks.Task       `json:"completed,omitempty"`
 }
 
 type WeeklyBriefing struct {
